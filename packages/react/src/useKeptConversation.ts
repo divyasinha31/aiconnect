@@ -264,13 +264,21 @@ function useTakeBack({ key, client, visitor }: KeptChat, latest: RefObject<KeptC
   return restored;
 }
 
+// Keeps the answer a chat streams as it leaves a page that stays, as when the page writes its own HTML again: that
+// page gets no `pagehide`, and the chat that replaces it reads the tab before the answer stopped here has ended.
+function keepRunning(answer: KeptRun['answer'], leave: () => void): void {
+  if (answer.current) {
+    leave();
+  }
+}
+
 // Keeps the conversation each time an answer ends and as the page goes, once the page took back what an earlier page
 // kept: the empty conversation a page opens with replaces nothing. Turns kept for a sign in the page lost are kept no
 // more (`signInLeft`). A visitor who signs in to the site has the conversation kept as theirs at once. Returns
 // `keep`, which a running answer calls each time it writes into the conversation, so that write is kept at once,
 // whether the page closes or the chat leaves it right after, and the ref of the sign in the conversation was kept for
 // last, undefined before the chat kept any.
-function useSaving({ key, visitor, running: { turns, busy } }: KeptChat, latest: RefObject<KeptChat>,
+function useSaving({ key, visitor, running: { turns, busy, answer } }: KeptChat, latest: RefObject<KeptChat>,
   { answeredRef, ownsRef, conversationRef }: KeptProgress) {
   const keptForRef = useRef<string | null | undefined>(undefined);
   const keep = useCallback((left = false) => {
@@ -298,9 +306,9 @@ function useSaving({ key, visitor, running: { turns, busy } }: KeptChat, latest:
     window.addEventListener('pagehide', leave);
     return () => {
       window.removeEventListener('pagehide', leave);
-      leave();
+      keepRunning(answer, leave);
     };
-  }, [key, keep]);
+  }, [key, keep, answer]);
   return { keep, keptForRef };
 }
 
