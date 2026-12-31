@@ -86,6 +86,15 @@ const providerDownSession = (): ProviderSession => ({
   },
 });
 
+// A session whose answer streams its first words and then stays open, as a slow answer does.
+const slowSession = (): ProviderSession => ({
+  providerId: 'aiwallet',
+  model: 'm',
+  chat: async (request: ChatRequest): Promise<ChatResponse> => {
+    request.onText?.(WORDS);
+    return new Promise<ChatResponse>(() => undefined);
+  },
+});
 // Lets the settled state the effects wait for arrive.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -205,3 +214,19 @@ test('a failure the module names stays a failure as the page goes, and its turn 
   tab.pagehide();
   assert.equal(tab.stored.get(SHOP), undefined);
 });
+test('a chat removed from the page as its answer streams keeps the question and the words so far as stopped',
+  async (t) => {
+    const tab = openTab(t);
+    connect(slowSession());
+    const chat = useRenderedChat({ system: BOOKS });
+    await settle();
+    void chat.send(QUESTION);
+    await settle();
+    // A page that writes its own HTML again removes the chat with no `pagehide`, so only what the removal keeps counts.
+    useRenderedChat({ system: BOOKS });
+    tab.stored.clear();
+    runCleanups();
+    const kept: { turns: ChatTurn[] } = JSON.parse(tab.stored.get(SHOP) ?? '{"turns":[]}');
+    assert.deepEqual(kept.turns.map(({ question, stopped, answer }) => ({ question, stopped, answer })),
+      [{ question: QUESTION, stopped: true, answer: WORDS }]);
+  });

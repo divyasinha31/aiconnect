@@ -296,7 +296,10 @@ function useSaving({ key, visitor, running: { turns, busy } }: KeptChat, latest:
     // are kept as stopped, so the page that shows the chat next keeps the question.
     const leave = () => keep(true);
     window.addEventListener('pagehide', leave);
-    return () => window.removeEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      leave();
+    };
   }, [key, keep]);
   return { keep, keptForRef };
 }
